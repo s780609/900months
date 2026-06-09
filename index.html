@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>900 個月 · 人生月曆</title>
+<style>
+  :root {
+    --cell: 16px;          /* 格子大小 */
+    --gap: 4px;            /* 格子間距 */
+    --empty: #e9edf2;      /* 未過月份 */
+    --filled: #ef4444;     /* 已過月份（紅色） */
+    --accent: #991b1b;     /* 當前月份（深紅） */
+    --line: #d7dde4;
+    --text: #1f2937;
+    --muted: #6b7280;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+    color: var(--text);
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+  }
+
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 28px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  .controls label { font-size: 14px; color: var(--muted); }
+  .controls input[type="date"] {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .stat { font-size: 14px; color: var(--muted); }
+  .stat b { color: var(--text); }
+
+  /* 月曆：每列一年（12 個月），共 75 列 */
+  .grid {
+    display: grid;
+    grid-template-columns: 28px repeat(12, var(--cell));
+    gap: var(--gap);
+    align-items: center;
+  }
+
+  .month-head { grid-column: 2 / span 12; display: grid; grid-template-columns: repeat(12, var(--cell)); gap: var(--gap); margin-bottom: 2px; }
+  .month-head span { font-size: 9px; color: var(--muted); text-align: center; }
+
+  .year-label { font-size: 10px; color: var(--muted); text-align: right; padding-right: 4px; }
+
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: 3px;
+    background: var(--empty);
+    transition: transform .08s ease;
+    cursor: default;
+  }
+  .cell.filled { background: var(--filled); }
+  .cell.current { background: var(--accent); }
+  .cell:hover { transform: scale(1.25); }
+
+  .legend { display: flex; gap: 20px; margin-top: 28px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+</style>
+</head>
+<body>
+  <h1>900 個月</h1>
+  <p class="subtitle">一格 = 一個月 ·  12 欄 × 75 列 = 75 年的人生</p>
+
+  <div class="controls">
+    <label for="birth">出生年月：</label>
+    <input type="date" id="birth">
+    <span class="stat" id="stat">填入出生日期，自動標記已度過的月份</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="legend">
+    <span><i style="background:var(--empty)"></i>未來</span>
+    <span><i style="background:var(--filled)"></i>已度過</span>
+    <span><i style="background:var(--accent)"></i>本月</span>
+  </div>
+
+<script>
+  const YEARS = 75;
+  const MONTHS_PER_YEAR = 12;
+  const grid = document.getElementById("grid");
+  const monthNames = ["1","2","3","4","5","6","7","8","9","10","11","12"];
+
+  // 月份標頭列
+  const head = document.createElement("div");
+  head.className = "month-head";
+  monthNames.forEach(m => {
+    const s = document.createElement("span");
+    s.textContent = m;
+    head.appendChild(s);
+  });
+  // 標頭需要佔滿第一列：先放一個空白年標籤佔位
+  const headSpacer = document.createElement("div");
+  grid.appendChild(headSpacer);
+  grid.appendChild(head);
+
+  // 建立 900 個格子（含每年的年份標籤）
+  const cells = [];
+  for (let y = 0; y < YEARS; y++) {
+    const label = document.createElement("div");
+    label.className = "year-label";
+    label.textContent = y;                 // 第幾歲（0 ~ 74）
+    grid.appendChild(label);
+
+    for (let m = 0; m < MONTHS_PER_YEAR; m++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      const index = y * MONTHS_PER_YEAR + m;
+      c.title = `第 ${index + 1} 個月（${y} 歲 ${m + 1} 月）`;
+      grid.appendChild(c);
+      cells.push(c);
+    }
+  }
+
+  // 依出生日期計算已度過的月數並上色
+  function render(birthValue) {
+    const stat = document.getElementById("stat");
+    cells.forEach(c => c.classList.remove("filled", "current"));
+
+    if (!birthValue) {
+      stat.textContent = "填入出生日期，自動標記已度過的月份";
+      return;
+    }
+
+    const birth = new Date(birthValue);
+    const now = new Date();
+    let lived = (now.getFullYear() - birth.getFullYear()) * 12
+              + (now.getMonth() - birth.getMonth());
+    if (lived < 0) lived = 0;
+    if (lived > 900) lived = 900;
+
+    for (let i = 0; i < lived && i < 900; i++) cells[i].classList.add("filled");
+    if (lived < 900) cells[lived].classList.add("current");
+
+    const remain = 900 - lived;
+    stat.innerHTML = `已度過 <b>${lived}</b> 個月 · 剩下 <b>${remain}</b> 個月 · 約 <b>${(lived / 12).toFixed(1)}</b> 歲`;
+  }
+
+  document.getElementById("birth").addEventListener("change", e => render(e.target.value));
+
+  // 預設出生日期：1989 年 6 月，開啟即自動塗滿已度過的月份
+  const DEFAULT_BIRTH = "1989-06-01";
+  document.getElementById("birth").value = DEFAULT_BIRTH;
+  render(DEFAULT_BIRTH);
+</script>
+</body>
+</html>
